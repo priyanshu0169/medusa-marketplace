@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a feature or an improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who needs this (shopper, business buyer, vendor, admin, developer) and why?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should happen? Behaviour changes are specified as an OpenSpec change before they're built.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: input
+    id: phase
+    attributes:
+      label: Related roadmap phase
+      placeholder: "e.g. Phase 3: checkout and fulfilment (see docs/ROADMAP.md)"

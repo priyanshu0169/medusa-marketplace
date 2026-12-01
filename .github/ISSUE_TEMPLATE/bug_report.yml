@@ -1,0 +1,51 @@
+name: Bug report
+description: Something doesn't work as described in the docs or specs
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please don't include passwords, tokens or personal data.
+        For security problems, use private vulnerability reporting instead (see docs/SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Storefront (shop)
+        - Vendor portal
+        - Medusa Admin extensions
+        - Backend API / workflows
+        - Seed or local setup
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Seed with `npm run seed`
+        2. Sign in as ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Backend log lines, browser console output or screenshots. Remove any secrets first.
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "OS, Node version, Docker Compose or embedded PostgreSQL, browser"
