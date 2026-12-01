@@ -1,0 +1,35 @@
+{
+  "name": "marketplace-poc-storefront",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Next.js storefront for the B2B2C multi-vendor marketplace PoC",
+  "scripts": {
+    "dev": "next dev -p 8000",
+    "build": "next build",
+    "start": "next start -p 8000",
+    "demo": "next build && next start -p 8000",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/lib/*.test.ts"
+  },
+  "dependencies": {
+    "@medusajs/js-sdk": "2.22.1",
+    "@paypal/react-paypal-js": "8.9.2",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.75.0",
+    "next": "16.4.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "3.7.0"
+  },
+  "devDependencies": {
+    "@medusajs/types": "2.22.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^20.12.11",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "postcss": "8.5.33",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5.6.2"
+  }
+}

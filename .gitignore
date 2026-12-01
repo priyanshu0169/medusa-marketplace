@@ -1,0 +1,51 @@
+# dependencies
+node_modules/
+
+# local database (created by postgres/pg.js), backups and logs
+postgres/data/
+postgres/backups/
+*.dump
+*.sql.gz
+*.bak
+*.log
+
+# build / generated output
+.medusa/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+backend/.cache/
+backend/build/
+backend/dist/
+backend/uploads/
+backend/static/
+coverage/
+
+# test output
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+
+# Environment files. Only the committed templates hold (placeholder or throwaway local) values:
+# backend/.env.template, backend/.env.test, storefront/.env.example, infra/.env.example
+.env
+.env.*
+!.env.example
+!.env.template
+!.env.test
+
+# keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Vercel CLI project link (vercel link) and pulled env files
+.vercel
+
+# editors, OS and local tool state
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

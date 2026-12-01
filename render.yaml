@@ -1,0 +1,63 @@
+# Render Blueprint for the Medusa backend (API + admin dashboard at /app).
+# The storefront is deployed separately on Vercel; the database is Neon (not Render Postgres,
+# whose free tier is deleted after 30 days).
+#
+# Values marked `sync: false` are entered in the Render dashboard when the Blueprint is created.
+# Never commit real values here.
+services:
+  - type: web
+    name: medusa-marketplace-backend
+    runtime: node
+    plan: free
+    # Keep the backend close to the Neon database: create the Neon project in AWS Singapore
+    # (ap-southeast-1), or change both to another matching pair.
+    region: singapore
+    # Commits that only touch files outside backend/ (e.g. the storefront) do not trigger a build.
+    rootDir: backend
+    # 1. NODE_ENV=production makes npm skip devDependencies, but `medusa build` needs them.
+    # 2. `medusa build` compiles the server and the admin dashboard into .medusa/server.
+    # 3. Install runtime-only dependencies inside the build output.
+    # 4. Apply pending migrations once per deploy. --execute-safe-links never drops link tables,
+    #    and neither flag prompts (there is no TTY on Render). Seeding is never run here.
+    #    Render's preDeployCommand is not available on the free plan, hence this step lives in the build.
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run build &&
+      cd .medusa/server &&
+      npm ci --omit=dev --no-audit --no-fund &&
+      npx medusa db:migrate --execute-safe-links --execute-safe-search
+    # Runs the compiled app. Medusa reads PORT (set by Render) and listens on all interfaces.
+    startCommand: cd .medusa/server && npm run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Matches the version the PoC was tested on (README: Node 24).
+      - key: NODE_VERSION
+        value: "24"
+      - key: MEDUSA_DISABLE_TELEMETRY
+        value: "true"
+      # Neon *direct* (non-pooled) connection string, ending in ?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECRET
+        generateValue: true
+      # Comma-separated origins, no trailing slashes. See DEPLOY-RENDER.md for the values.
+      # MEDUSA_BACKEND_URL is deliberately unset: the admin is served from this origin.
+      - key: STORE_CORS
+        sync: false
+      - key: ADMIN_CORS
+        sync: false
+      - key: AUTH_CORS
+        sync: false
+      # PayPal sandbox, optional on the backend. With ID + secret, captures are verified with PayPal
+      # and admin refunds reach PayPal; without them the storefront's report is trusted (unverified).
+      # The PayPal button itself uses the storefront's NEXT_PUBLIC_PAYPAL_CLIENT_ID (Vercel step).
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: PAYPAL_API_BASE
+        value: https://api-m.sandbox.paypal.com

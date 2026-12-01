@@ -1,0 +1,55 @@
+# Local supporting services for NexaMart (Phase 0, decision D9). The backend, storefront and vendor portal run with
+# `npm run dev` / `npm run demo` on the host; only PostgreSQL, Redis and the email catcher run here.
+# Every port is bound to 127.0.0.1. Host ports can be changed with NEXAMART_*_PORT variables (for example when
+# another project already uses one); the defaults avoid the common 5432/5433 and 6379.
+# The PostgreSQL password is a throwaway value for this local container only.
+# No pgvector or AI services (deferred; see docs/RAG_ARCHITECTURE.md §6 for the later image switch).
+name: nexamart
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: nexamart
+      POSTGRES_PASSWORD: nexamart-local
+      POSTGRES_DB: nexamart
+    ports:
+      - "127.0.0.1:${NEXAMART_PG_PORT:-5434}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexamart -d nexamart"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${NEXAMART_REDIS_PORT:-6380}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${NEXAMART_SMTP_PORT:-1025}:1025" # SMTP
+      - "127.0.0.1:${NEXAMART_MAIL_UI_PORT:-8025}:8025" # web UI
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

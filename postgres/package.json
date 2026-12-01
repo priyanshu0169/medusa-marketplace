@@ -1,0 +1,14 @@
+{
+  "name": "marketplace-poc-postgres",
+  "private": true,
+  "description": "Project-local native PostgreSQL 17 for the marketplace PoC (no Docker, no admin rights)",
+  "scripts": {
+    "init": "node pg.js init",
+    "start": "node pg.js start",
+    "stop": "node pg.js stop",
+    "status": "node pg.js status"
+  },
+  "dependencies": {
+    "@embedded-postgres/windows-x64": "17.10.0-beta.17"
+  }
+}

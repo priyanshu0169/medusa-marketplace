@@ -1,0 +1,104 @@
+schema: spec-driven
+
+# Project context: injected into every OpenSpec artifact instruction (limit 50KB).
+# Keep it to durable constraints an agent can't cheaply infer from the code.
+# Feature details belong in openspec/specs/ and in change artifacts.
+context: |
+  Product: B2B2C multi-vendor marketplace PROOF OF CONCEPT. Synthetic data, mock vendor
+  integrations, PayPal sandbox only. Not production; README.md section 8 lists known limitations.
+  One mixed-vendor cart becomes one native Medusa order (the parent) plus one suborder per vendor.
+
+  Repository (no workspace tool; npm only; each folder has its own package.json and lockfile):
+  - backend/     Medusa 2.22.1, Node >= 20 (tested on 24). Port 9100, admin at /app.
+  - storefront/  Next.js 16.4 App Router, React 19.3, @medusajs/js-sdk 2.22.1. Port 8000.
+                 Buyer shop in src/app/(shop), vendor portal in src/app/vendor.
+  - postgres/    project-local PostgreSQL 17 on port 5433 (no Docker).
+  - e2e/         Playwright demo script that mutates demo data and writes screenshots; not a regression suite.
+
+  Backend rules (Medusa 2.22.1; check what exists in the code, not every Medusa module is used):
+  - Native Medusa owns products, variants, prices, sales channels, publishable keys, the single region,
+    carts, orders, customers, auth, payments and inventory. Marketplace data extends it in the custom
+    "marketplace" module (vendor, vendor_offer linked 1:1 to product_variant, marketplace_order,
+    vendor_suborder, vendor_suborder_item, vendor_submission, tenant_config). Never duplicate native models.
+  - State-changing logic lives in workflows (src/workflows/marketplace); API routes stay thin:
+    zod body validation registered in src/api/middlewares.ts, call a workflow or query, shape the response.
+  - Pure rules (pricing, vendor grouping, parent status, stock check) stay framework-free in
+    src/modules/marketplace/{pricing.ts,routing/} so they can be unit-tested without a database.
+  - Vendor integrations go only through the VendorAdapter registry keyed by vendor.adapter_type.
+    No vendor-specific branching in checkout or routing.
+  - Money: buyer prices come only from Medusa pricing; clients send variant_id and quantity, never prices.
+    Allocation math uses integer cents, and vendor payouts + marketplace fees must reconcile exactly to the
+    item total. Currency is USD, and the storefront uses the first region.
+  - Idempotency: suborder key "<order_id>:<vendor_code>", unique (order_id, vendor_id). An unknown vendor
+    outcome becomes needs_review and is never resubmitted automatically; retry looks the key up first.
+  - Schema changes: edit the model, then in backend/ run `npx medusa db:generate <module>` and
+    `npx medusa db:migrate`; commit the migration file and the updated .snapshot JSON.
+
+  Auth and access:
+  - Actors: customer (emailpass; /store/marketplace/* requires a customer token), vendor (custom actor
+    type "vendor", bearer, /vendors/me/*), admin user (/admin/*, Medusa's default admin protection).
+  - Routes check ownership; another actor's cart, order or suborder is reported as 404, not 403.
+  - Store API calls carry the active channel's publishable key; Medusa enforces channel visibility with it.
+  - The storefront keeps tokens and cart ids in HTTP-only cookies (mp_token, mp_vendor_token,
+    mp_cart_<channel>). No token or secret may reach a client component; NEXT_PUBLIC_PAYPAL_CLIENT_ID is
+    the only public variable. Never copy values from .env files into artifacts.
+
+  Storefront rules:
+  - Next.js 16 differs from older releases. Before using a Next API, read storefront/AGENTS.md and the
+    matching guide in storefront/node_modules/next/dist/docs/, and cite it in design.md.
+  - Reads happen in async Server Components through getContext()/getSdk() in src/lib/medusa.ts.
+    Mutations are server actions in src/app/actions.ts and src/app/vendor/actions.ts. Expected errors
+    are returned as values or passed back as ?error=..., success notices as ?notice=....
+  - Styling is plain CSS in src/app/globals.css (no UI kit, no Tailwind). Keep the data-testid hooks
+    that e2e/demo.spec.ts relies on.
+
+  Quality gates that exist (no linter, formatter or storefront tests are configured):
+  - backend:    npm run typecheck | npm run test:unit (no DB) |
+                npm run test:integration:http (needs postgres running; boots a second app on 9111; 15-20 min)
+  - storefront: npm run typecheck | npm run build
+  - e2e:        npm run demo (needs postgres, backend and storefront running)
+
+  Specs in openspec/specs/ describe behavior verified in code or tests. Each lists Known Gaps.
+  Never describe unimplemented behavior as existing.
+
+# Per-artifact rules, added to the schema's built-in instructions.
+rules:
+  proposal:
+    - "In Impact, list each layer as touched or 'not affected': backend (module/model/migration, workflow, API route, link), storefront (page, server action, component), admin extension, seed/scripts, README."
+    - Name the actors (anonymous, customer, vendor, admin) and the sales channels (business, consumer) the change affects.
+    - For every API endpoint added or changed, give method + path, and mark response-shape or auth changes that break existing callers as **BREAKING**, naming the caller (storefront page/action, admin route, test).
+    - Say explicitly when the change touches checkout, payment, vendor routing, inventory or authentication; these need design.md.
+    - Include a short Out of Scope list.
+    - Reuse capability names already in openspec/specs/ (run `openspec list --specs`) before inventing new ones.
+  specs:
+    - Write scenarios against observable behavior (HTTP status and response fields, rendered UI states, persisted records), not function or file names.
+    - For each new endpoint or page, cover success, validation failure, unauthenticated and not-owned (404) cases where they apply.
+    - State money behavior with a concrete example amount and the reconciliation expectation.
+    - Do not specify behavior the change will not implement; record it as a follow-up in proposal.md instead.
+  design:
+    - "Create design.md when the change spans backend and storefront, alters a data model, touches checkout/payment/routing/inventory/auth, or changes an API shape."
+    - "Include a 'Cross-layer impact' section: endpoints and response shapes, the data each page needs, loading/empty/error states, caching and revalidation, and backward compatibility for existing callers."
+    - "Cart/checkout changes: cover state ownership (Medusa cart vs cookie vs client state), channel and region/currency, authentication, shipping, payment, order creation, partial failure and double submission. Skip the items that don't apply, with one line saying why."
+    - "Data model changes: migration generation, effect on existing rows and any backfill, rollback or recovery, and compatibility with code deployed before the migration."
+    - "Payment changes: duplicate requests, retries and idempotency, server-side amount/currency verification, and what must never be logged or returned to the browser."
+    - "Next.js API usage: cite the file under storefront/node_modules/next/dist/docs/ that was read."
+  tasks:
+    - "Prefix each task with its layer: [backend], [storefront], [admin], [e2e] or [docs]."
+    - Order backend tasks before storefront tasks that depend on a new or changed endpoint.
+    - "Verify with commands that exist: backend `npm run typecheck`, `npm run test:unit`, `npm run test:integration:http`; storefront `npm run typecheck`, `npm run build`. Name a manual check (URL + expected result) where no automated test exists."
+    - Add a [docs] task to update README.md when setup steps, environment variables, demo accounts or documented behavior change.
+    - Never put secrets, real credentials or values from .env files into tasks or test fixtures.
+
+# Advisory guidance for /opsx:apply and /opsx:archive (separate from artifact rules).
+operations:
+  apply:
+    guidance:
+      - "After backend tasks run backend `npm run typecheck` and `npm run test:unit`; after storefront tasks run storefront `npm run typecheck`. Report results honestly, including failures."
+      - Run `npm run test:integration:http` when the change touches checkout, payment, vendor routing, the vendor portal, onboarding or auth; if it can't be run (postgres stopped, time), say so explicitly.
+      - Don't edit .env, .env.local or storefront/AGENTS.md (regenerated by `next dev`); document new variables in backend/.env.template or storefront/.env.example.
+      - If implementation shows a spec or design is wrong, stop and revise the artifacts with /opsx:update before continuing.
+  archive:
+    guidance:
+      - "Archive only after /opsx:verify reports no CRITICAL issues and every tracked task is checked."
+      - "For changes marked skip_specs: true, archive with `openspec archive <name> --skip-specs`."
+      - "After archiving, run `openspec validate --specs --strict` and fix any Known Gaps entry the change resolved."
