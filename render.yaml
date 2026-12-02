@@ -44,8 +44,12 @@ services:
         generateValue: true
       - key: COOKIE_SECRET
         generateValue: true
+      # This service's public URL, e.g. https://medusa-marketplace-backend.onrender.com (no trailing slash).
+      # Medusa builds the URLs of files it stores (vendor uploads under /static) from it; unset, they point at
+      # localhost. The admin is still served from this origin.
+      - key: MEDUSA_BACKEND_URL
+        sync: false
       # Comma-separated origins, no trailing slashes. See DEPLOY-RENDER.md for the values.
-      # MEDUSA_BACKEND_URL is deliberately unset: the admin is served from this origin.
       - key: STORE_CORS
         sync: false
       - key: ADMIN_CORS
