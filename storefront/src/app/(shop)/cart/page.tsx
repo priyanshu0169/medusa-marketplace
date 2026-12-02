@@ -6,6 +6,7 @@ import { AddressForm } from "@/components/checkout-form"
 import { PaymentStep } from "@/components/payment-step"
 import { ButtonLink } from "@/components/ui/button"
 import { EmptyState, Field, inputClass } from "@/components/ui/primitives"
+import { imageSources } from "@/lib/media"
 import { cn } from "@/lib/cn"
 import { demoAddress } from "@/lib/demo-buyers"
 import { INDIAN_STATES } from "@/lib/india"
@@ -143,7 +144,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                       <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:size-24">
                         {l.thumbnail ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={l.thumbnail} alt="" width={96} height={96} loading="lazy" decoding="async" className="size-full object-cover" />
+                          <img {...imageSources(l.thumbnail, "small")} alt="" width={96} height={96} loading="lazy" decoding="async" className="size-full object-cover" />
                         ) : (
                           <span className="flex size-full items-center justify-center text-lg font-bold text-slate-400" aria-hidden>
                             {(l.product_title ?? "").split(/\s+/).slice(0, 2).map((w) => w[0]).join("")}
@@ -178,7 +179,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           </Link>
         </section>
 
-        <aside className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 lg:sticky lg:top-32">
+        <aside id="checkout" className="scroll-mt-32 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 lg:sticky lg:top-32">
           <h2 className="text-lg font-semibold">Order summary</h2>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-slate-600">Subtotal ({itemCount} items)</dt><dd>{money(cart.item_total, currency)}</dd></div>

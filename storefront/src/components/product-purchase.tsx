@@ -112,21 +112,26 @@ export function ProductPurchase({
         </fieldset>
       ))}
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="flex-1">
-          <AddToCart
-            key={selected.id}
-            size="lg"
-            variantId={selected.id}
-            title={label ? `${productTitle} · ${label}` : productTitle}
-            signedIn={signedIn}
-            returnTo={`/products/${handle}?variant=${encodeURIComponent(selected.id)}`}
-            maxQuantity={availability.maxQuantity}
-            disabled={!availability.buyable}
-            disabledLabel={availability.label}
-          />
+      {/* Side by side only when this column is wide enough (quantity + Add to cart + Save need ~24rem), not by viewport:
+          on tablets the two-column product layout leaves the purchase column narrower than the screen suggests. */}
+      <div className="@container">
+        <div className="flex flex-col gap-3 @md:flex-row">
+          <div className="min-w-0 flex-1">
+            <AddToCart
+              key={selected.id}
+              size="lg"
+              variantId={selected.id}
+              title={label ? `${productTitle} · ${label}` : productTitle}
+              signedIn={signedIn}
+              returnTo={`/products/${handle}?variant=${encodeURIComponent(selected.id)}`}
+              maxQuantity={availability.maxQuantity}
+              disabled={!availability.buyable}
+              disabledLabel={availability.label}
+              buyNow
+            />
+          </div>
+          {aside}
         </div>
-        {aside}
       </div>
     </div>
   )

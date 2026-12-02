@@ -1,17 +1,19 @@
 "use client"
 
-import { Loader2, Search, X } from "lucide-react"
+import { History, Loader2, Search, X } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from "react"
+import { imageSources } from "@/lib/media"
 import { cn } from "@/lib/cn"
 import { money } from "@/lib/money"
+import { highlightParts, pushRecentSearch, RECENT_SEARCHES_KEY } from "@/lib/search-url"
 
 type Suggestion = {
   terms: string[]
   products: Array<{ id: string; handle: string; title: string; thumbnail: string | null; price: { min: number; currency_code: string } }>
   categories: Array<{ handle: string; name: string; count: number }>
 }
-type Item = { key: string; href: string; label: string; kind: "term" | "category" | "product"; extra?: string; image?: string | null }
+type Item = { key: string; href: string; label: string; kind: "recent" | "term" | "category" | "product"; extra?: string; image?: string | null }
 
 const EMPTY: Suggestion = { terms: [], products: [], categories: [] }
 
@@ -28,10 +30,30 @@ export function SearchBox({ className, autoFocus = false, onNavigate }: { classN
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [active, setActive] = useState(-1)
+  const [recent, setRecent] = useState<string[]>([])
   const listId = useId()
   const box = useRef<HTMLDivElement>(null)
 
   useEffect(() => setQ(params.get("q") ?? ""), [params])
+
+  // Recent searches stay in this browser only; storage can be unavailable (private mode), so failures are ignored.
+  useEffect(() => {
+    try {
+      setRecent(pushRecentSearch(JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) ?? "[]"), ""))
+    } catch {
+      /* no storage: no recent searches */
+    }
+  }, [])
+
+  function saveRecent(next: string[]) {
+    setRecent(next)
+    try {
+      if (next.length) localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next))
+      else localStorage.removeItem(RECENT_SEARCHES_KEY)
+    } catch {
+      /* ignore */
+    }
+  }
 
   useEffect(() => {
     const term = q.trim()
@@ -65,7 +87,10 @@ export function SearchBox({ className, autoFocus = false, onNavigate }: { classN
     return () => document.removeEventListener("mousedown", close)
   }, [])
 
-  const items: Item[] = [
+  const typing = q.trim().length >= 2
+  const items: Item[] = !typing
+    ? recent.map((t) => ({ key: `r:${t}`, href: `/search?q=${encodeURIComponent(t)}`, label: t, kind: "recent" as const }))
+    : [
     ...data.terms.slice(0, 5).map((t) => ({ key: `t:${t}`, href: `/search?q=${encodeURIComponent(t)}`, label: t, kind: "term" as const })),
     ...data.categories.slice(0, 4).map((c) => ({ key: `c:${c.handle}`, href: `/c/${c.handle}`, label: c.name, kind: "category" as const, extra: `${c.count}` })),
     ...data.products.slice(0, 5).map((p) => ({
@@ -77,9 +102,11 @@ export function SearchBox({ className, autoFocus = false, onNavigate }: { classN
       image: p.thumbnail,
     })),
   ]
-  const showList = open && q.trim().length >= 2
+  const showList = open && (typing || recent.length > 0)
 
   function go(href: string) {
+    const term = new URL(href, "http://x").searchParams.get("q")
+    if (href.startsWith("/search") && term) saveRecent(pushRecentSearch(recent, term))
     setOpen(false)
     onNavigate?.()
     router.push(href)
@@ -126,14 +153,20 @@ export function SearchBox({ className, autoFocus = false, onNavigate }: { classN
             {item.kind === "product" ? (
               item.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.image} alt="" width={36} height={36} className="size-9 shrink-0 rounded-md bg-slate-100 object-cover" />
+                <img {...imageSources(item.image, "small")} alt="" width={36} height={36} className="size-9 shrink-0 rounded-md bg-slate-100 object-cover" />
               ) : (
                 <span className="size-9 shrink-0 rounded-md bg-slate-100" />
               )
+            ) : item.kind === "recent" ? (
+              <History className="size-4 shrink-0 text-slate-400" aria-hidden />
             ) : (
               <Search className="size-4 shrink-0 text-slate-400" aria-hidden />
             )}
-            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {item.kind === "recent"
+                ? item.label
+                : highlightParts(item.label, q).map((part, i) => (part.match ? <strong key={i} className="font-semibold text-slate-900">{part.text}</strong> : <span key={i}>{part.text}</span>))}
+            </span>
             {item.extra && <span className="shrink-0 text-xs text-slate-500">{item.extra}</span>}
           </div>
         ))}
@@ -182,7 +215,14 @@ export function SearchBox({ className, autoFocus = false, onNavigate }: { classN
       </form>
       {showList && (
         <div id={listId} role="listbox" aria-label="Suggestions" className="absolute inset-x-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lift animate-fade-in">
-          {items.length ? (
+          {!typing ? (
+            <>
+              {section("recent", "Recent searches")}
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => saveRecent([])} className="w-full border-t border-slate-100 px-3 py-2.5 text-left text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-700" data-testid="clear-recent-searches">
+                Clear recent searches
+              </button>
+            </>
+          ) : items.length ? (
             <>
               {section("term", "Searches")}
               {section("category", "Categories")}

@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority"
+import { imageSources } from "@/lib/media"
 import { ChevronLeft, ChevronRight, Star } from "lucide-react"
 import Link from "next/link"
 import { ComponentProps, ReactNode } from "react"
@@ -161,11 +162,11 @@ export function ProductImage({ src, alt, priority = false, className, sizes }: {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      {...imageSources(src, "large")}
       alt={alt}
-      width={800}
-      height={800}
-      sizes={sizes}
+      width={1000}
+      height={1000}
+      sizes={sizes ?? "(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"}
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : "auto"}
       decoding="async"

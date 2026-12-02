@@ -1,6 +1,6 @@
 "use client"
 
-import { Loader2, Minus, Plus, ShoppingCart } from "lucide-react"
+import { Loader2, Minus, Plus, ShoppingCart, Zap } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { addToCartAction } from "@/app/actions"
@@ -24,6 +24,7 @@ export function AddToCart({
   disabledLabel = "Unavailable",
   compact = false,
   size = "md",
+  buyNow = false,
 }: {
   variantId: string
   title: string
@@ -34,6 +35,8 @@ export function AddToCart({
   disabledLabel?: string
   compact?: boolean
   size?: "md" | "lg"
+  /** Also offer "Buy now": add the chosen quantity, then go straight to checkout on the cart page. */
+  buyNow?: boolean
 }) {
   const router = useRouter()
   const max = Math.max(1, maxQuantity ?? Number.POSITIVE_INFINITY)
@@ -42,7 +45,7 @@ export function AddToCart({
   const [pending, startTransition] = useTransition()
   const locked = pending || disabled
 
-  function add() {
+  function add(checkout = false) {
     if (!signedIn) {
       router.push(`/login?returnTo=${encodeURIComponent(returnTo)}&reason=cart`)
       return
@@ -50,9 +53,11 @@ export function AddToCart({
     const quantity = qty
     bumpCartCount(quantity)
     startTransition(async () => {
+      // Only the variant and quantity go to the server; Medusa prices the line.
       const result = await addToCartAction(variantId, quantity)
       if (result.ok) {
         cartCountStore.set(result.count)
+        if (checkout) return router.push("/cart#checkout")
         toast.success("Added to cart", `${title} × ${quantity}`, { href: "/cart", label: "View cart" })
         setQty(1)
       } else {
@@ -64,7 +69,7 @@ export function AddToCart({
   }
 
   const step = "flex w-10 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-  return (
+  const row = (
     <div className="flex items-stretch gap-2">
       {!compact && (
         <div className={cn("flex overflow-hidden rounded-lg border border-slate-300 bg-white", size === "lg" ? "h-12" : "h-10")} role="group" aria-label={`Quantity of ${title}`}>
@@ -90,7 +95,7 @@ export function AddToCart({
       <button
         type="button"
         className={cn(buttonVariants({ variant: disabled ? "secondary" : "primary", size: compact ? "sm" : size }), "flex-1")}
-        onClick={add}
+        onClick={() => add()}
         disabled={locked}
         aria-busy={pending}
       >
@@ -101,6 +106,21 @@ export function AddToCart({
         ) : (
           <><ShoppingCart aria-hidden />Add to cart</>
         )}
+      </button>
+    </div>
+  )
+  if (!buyNow || compact || disabled) return row
+  return (
+    <div className="space-y-2">
+      {row}
+      <button
+        type="button"
+        className={cn(buttonVariants({ variant: "accent", size }), "w-full")}
+        onClick={() => add(true)}
+        disabled={locked}
+        data-testid="buy-now"
+      >
+        <Zap aria-hidden />Buy now
       </button>
     </div>
   )

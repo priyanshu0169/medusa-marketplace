@@ -54,3 +54,16 @@ Acceptance:
 - [ ] 6.3 [e2e] Playwright storefront spec on an isolated NexaMart stack: home, search with a typo, filters, category menu, product page (gallery, review), wishlist, cart groups, account address, order tracking; desktop, tablet and mobile.
 - [ ] 6.4 [e2e] Demo spec updated for `/search`; passes.
 - [ ] 6.5 Full regression: backend typecheck, unit and HTTP; storefront typecheck, tests and build; vendor portal and admin checked in a browser.
+
+## 7. Portfolio polish (December 2026 brief)
+
+- [x] 7.1 [storefront] Honest hero copy (no "thousands of products"); featured categories in one row on wide screens and a swipeable row on phones; featured sellers two per row on phones.
+- [x] 7.2 [storefront] Featured brands on the homepage from the search brand facet (real counts, links to `/search?brand=`).
+- [x] 7.3 [storefront] Search box: highlighted matches in suggestions; recent searches in localStorage with clear; unit tests for `pushRecentSearch` and `highlightParts`.
+- [x] 7.4 [storefront] Product page "Buy now" (adds through `addToCartAction`, opens `/cart#checkout`).
+- [x] 7.5 [verify] Storefront typecheck, unit tests and production build; browser check of Buy now, suggestions and recent searches at 1360 px; homepage at 390 px.
+- [x] 7.6 Seeded demo reviews kept (user decision, 2 Dec 2026) and disclosed: `demo` flag and `demo_count` in the reviews API, "Demo review" tags, summary note, banner and footer copy.
+- [x] 7.7 [storefront, backend] Catalog photography: curated `catalog-photos/sources.json` (263 photos, Pexels and Wikimedia Commons), `scripts/catalog-photos.mjs` (square WebP 480/1000, credits and seed map), seed step `seedPhotos` (idempotent, `NEXAMART_MEDIA_BASE_URL`), responsive `imageSources`, gallery captions and zoom, `/credits`, one-week cache headers for `/catalog/`.
+- [x] 7.8 [backend] Home: featured category tiles use distinct images.
+- [x] 7.9 [storefront] Next.js 16.4.3 → 16.4.6 (clears the moderate advisories).
+- [ ] 7.10 Seed data quality: some generated attributes contradict the model name (e.g. a Kanjivaram silk saree with Material "Georgette"); align attribute generation with models.

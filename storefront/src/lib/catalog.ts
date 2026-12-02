@@ -87,12 +87,14 @@ export type Review = {
   body: string | null
   author_name: string
   verified_purchase: boolean
+  /** Seeded demonstration review (shown with a "Demo review" tag). */
+  demo?: boolean
   created_at: string
   updated_at: string
 }
 export type ReviewSort = "newest" | "highest" | "lowest"
 export type ReviewPage = {
-  summary: { count: number; average: number | null; distribution: Record<"1" | "2" | "3" | "4" | "5", number> }
+  summary: { count: number; average: number | null; distribution: Record<"1" | "2" | "3" | "4" | "5", number>; demo_count?: number }
   reviews: Review[]
   page: number
   pages: number

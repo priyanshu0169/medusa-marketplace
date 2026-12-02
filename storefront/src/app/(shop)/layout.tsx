@@ -187,11 +187,15 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
               <li><Link href="/vendor/register" className="hover:text-brand">Become a seller</Link></li>
               <li><Link href="/vendor" className="hover:text-brand">Seller login</Link></li>
             </ul>
+            <h3 className="mt-6 text-sm font-semibold">About this demo</h3>
+            <ul className="mt-3 space-y-2 text-sm text-slate-600">
+              <li><Link href="/credits" className="hover:text-brand">Photo credits</Link></li>
+            </ul>
           </div>
         </div>
         <div className="border-t border-slate-100">
           <div className="container-nx flex flex-col gap-2 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-            <p>Demo marketplace built on Medusa. Synthetic products and sellers; payments are simulated.</p>
+            <p>Demo marketplace built on Medusa. Brands and sellers are fictional, ratings and reviews are seeded demo data, and payments are simulated.</p>
             <p>Channel: <code data-testid="active-channel" className="rounded bg-slate-100 px-1.5 py-0.5">{channel.name}</code></p>
           </div>
         </div>

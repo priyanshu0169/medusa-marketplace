@@ -2,6 +2,9 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   activeFilterCount,
+  highlightParts,
+  pushRecentSearch,
+  RECENT_SEARCHES_MAX,
   clearFilters,
   listingParams,
   pageHref,
@@ -52,4 +55,23 @@ test("recently viewed: newest first, no duplicates, capped, invalid handles igno
   assert.equal(parseRecent(v).length, RECENT_MAX)
   assert.equal(parseRecent(v)[0], "p-19")
   assert.deepEqual(parseRecent("%E0%A4%A"), [])
+})
+
+test("recent searches: newest first, case-insensitive duplicates dropped, blanks ignored, capped", () => {
+  assert.deepEqual(pushRecentSearch(["kurta", "Laptop"], "  laptop  "), ["laptop", "kurta"])
+  assert.deepEqual(pushRecentSearch(["kurta"], "   "), ["kurta"])
+  assert.deepEqual(pushRecentSearch("not a list", "saree"), ["saree"])
+  assert.deepEqual(pushRecentSearch([1, null, "mug"], "x".repeat(81)), ["mug"])
+  const many = Array.from({ length: 10 }, (_, i) => `term ${i}`)
+  assert.equal(pushRecentSearch(many, "new").length, RECENT_SEARCHES_MAX)
+})
+
+test("highlightParts marks each query word, case-insensitively, and escapes regex characters", () => {
+  assert.deepEqual(highlightParts("Silk Saree Blue", "saree"), [
+    { text: "Silk ", match: false },
+    { text: "Saree", match: true },
+    { text: " Blue", match: false },
+  ])
+  assert.deepEqual(highlightParts("C++ Primer", "c++"), [{ text: "C++", match: true }, { text: " Primer", match: false }])
+  assert.deepEqual(highlightParts("Mug", "a"), [{ text: "Mug", match: false }])
 })

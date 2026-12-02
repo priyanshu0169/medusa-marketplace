@@ -5,6 +5,7 @@ import { GALLERY_VIEWS } from "../../modules/catalog-ext/images/generate"
 import { authorName, resolveEngagement } from "../../modules/engagement/helpers"
 import { ensureGeneratedImage } from "../../workflows/marketplace/product-images"
 import { generateCustomers, generateProducts, SeedSize } from "./generate"
+import { isCatalogPhoto } from "./photos"
 import { createRng, DEFAULT_SEED } from "./rng"
 
 /**
@@ -28,6 +29,8 @@ export async function seedGallery(container: MedusaContainer, size: SeedSize, co
   for (const gp of products) {
     const p = byHandle.get(gp.handle)
     if (!p?.thumbnail) continue
+    // Products with catalog photography keep it; generated views are only for products without photos.
+    if (isCatalogPhoto(p.thumbnail)) continue
     if ((p.images ?? []).length >= 1 + GALLERY_VIEWS.length) {
       count("gallery_images", "existing", GALLERY_VIEWS.length)
       continue

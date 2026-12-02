@@ -81,6 +81,28 @@ export function activeFilterCount(params: URLSearchParams): number {
 
 // ---------- recently viewed (cookie nx_recent) ----------
 
+/** Recent search terms live in this browser's localStorage (never sent to the server). */
+export const RECENT_SEARCHES_KEY = "nx_recent_searches"
+export const RECENT_SEARCHES_MAX = 6
+
+/** List after searching `term`: newest first, case-insensitive duplicates dropped, blank or overlong terms ignored. */
+export function pushRecentSearch(list: unknown, term: string): string[] {
+  const clean = (s: unknown) => (typeof s === "string" ? s.trim().replace(/\s+/g, " ") : "")
+  const prior = (Array.isArray(list) ? list : []).map(clean).filter((s) => s && s.length <= 80)
+  const t = clean(term)
+  const next = t && t.length <= 80 ? [t, ...prior.filter((s) => s.toLowerCase() !== t.toLowerCase())] : prior
+  return next.slice(0, RECENT_SEARCHES_MAX)
+}
+
+/** Splits `text` around case-insensitive matches of the query's words, for highlighting suggestions. */
+export function highlightParts(text: string, query: string): Array<{ text: string; match: boolean }> {
+  const words = query.trim().split(/\s+/).filter((w) => w.length >= 2).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  if (!words.length) return [{ text, match: false }]
+  const split = new RegExp(`(${words.join("|")})`, "gi")
+  const whole = new RegExp(`^(?:${words.join("|")})$`, "i")
+  return text.split(split).filter(Boolean).map((part) => ({ text: part, match: whole.test(part) }))
+}
+
 export const RECENT_COOKIE = "nx_recent"
 export const RECENT_MAX = 12
 const HANDLE = /^[a-z0-9][a-z0-9-]{0,119}$/

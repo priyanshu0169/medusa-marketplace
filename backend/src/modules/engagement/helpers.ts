@@ -46,12 +46,13 @@ export async function productReviews(container: MedusaContainer, productId: stri
   const [summary, rows] = await Promise.all([
     knex.raw(
       `select count(*)::int as count, round(avg(rating)::numeric, 1) as average,
+         count(*) filter (where metadata->>'demo' = 'true')::int as demo_count,
          ${[5, 4, 3, 2, 1].map((s) => `count(*) filter (where rating = ${s})::int as s${s}`).join(", ")}
        from review where product_id = ? and status = 'published' and deleted_at is null`,
       [productId]
     ),
     knex.raw(
-      `select id, rating, title, body, author_name, verified_purchase, created_at, updated_at from review
+      `select id, rating, title, body, author_name, verified_purchase, (metadata->>'demo' = 'true') as demo, created_at, updated_at from review
        where product_id = ? and status = 'published' and deleted_at is null order by ${order}, id limit ? offset ?`,
       [productId, limit, (page - 1) * limit]
     ),
@@ -62,6 +63,8 @@ export async function productReviews(container: MedusaContainer, productId: stri
       count: s.count,
       average: s.average === null ? null : Number(s.average),
       distribution: { 5: s.s5, 4: s.s4, 3: s.s3, 2: s.s2, 1: s.s1 },
+      // Reviews created by the demo seed (metadata.demo), disclosed on the product page.
+      demo_count: s.demo_count,
     },
     reviews: rows.rows.map(reviewView),
     page,
@@ -76,6 +79,8 @@ export const reviewView = (r: any) => ({
   body: r.body ?? null,
   author_name: r.author_name,
   verified_purchase: Boolean(r.verified_purchase),
+  /** Seeded demonstration review, not written by a real shopper. */
+  demo: Boolean(r.demo ?? r.metadata?.demo),
   created_at: r.created_at,
   updated_at: r.updated_at ?? r.created_at,
 })

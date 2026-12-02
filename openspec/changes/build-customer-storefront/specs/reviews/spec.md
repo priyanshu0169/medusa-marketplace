@@ -45,3 +45,7 @@ The NexaMart seed SHALL add deterministic demo reviews from seeded customers to 
 #### Scenario: Rerun
 - **WHEN** the seed runs twice
 - **THEN** the number of reviews is the same after both runs
+
+#### Scenario: Demo reviews are disclosed
+- **WHEN** a shopper reads the reviews of a product with seeded reviews
+- **THEN** the API marks each seeded review `demo: true` and the summary reports `demo_count`; each such review shows a "Demo review" tag and never a "Verified purchase" badge, the summary states that the ratings include demo reviews seeded for this portfolio project, and the site banner and footer say reviews are demo data

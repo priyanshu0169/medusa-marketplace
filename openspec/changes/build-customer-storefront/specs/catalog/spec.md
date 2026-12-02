@@ -82,15 +82,26 @@ The storefront SHALL show a page at `/products/<handle>` for each product listed
 - **WHEN** the product page shows a variant's price
 - **THEN** it equals that variant's calculated price for the region returned by the Store API, and no price is accepted from the URL
 
+#### Scenario: Buy now
+- **WHEN** a signed-in shopper chooses a variant and quantity and selects "Buy now"
+- **THEN** that line is added to their cart through the same server action as Add to cart (only the variant and quantity are sent) and the cart page opens at its checkout step; signed-out shoppers are sent to sign in, and an unavailable variant shows no Buy now
+
 ## ADDED Requirements
 
 ### Requirement: Product image gallery
-The product page SHALL show all product images with thumbnails to switch between them, keyboard and swipe navigation, and the main image loaded eagerly while others load lazily. Seeded products without photos SHALL have a deterministic gallery of three generated views (front, detail and lifestyle variations of the generated image), created once and reused.
+The product page SHALL show all product images with thumbnails to switch between them, keyboard and swipe navigation, zoom towards the cursor on devices with a mouse, and the main image loaded eagerly while others load lazily. Seeded products in a category without catalog photos SHALL keep a deterministic gallery of three generated views, created once and reused.
 
 #### Scenario: Switch images
 - **WHEN** a shopper selects the second thumbnail or presses the right arrow key on the gallery
 - **THEN** the main image changes to the second image
 
 #### Scenario: Gallery repair on rerun
-- **WHEN** the seed runs on a database whose seeded products have only a thumbnail
+- **WHEN** the seed runs on a database whose seeded products have only a thumbnail and whose category has no catalog photos
 - **THEN** each gets its three gallery images, and a further run adds nothing
+
+### Requirement: Catalog photography
+Seeded products SHALL use the openly licensed photos in `catalog-photos/sources.json`, self-hosted by the storefront as square 480 and 1000 px WebP: their model's photos, or one category photo when the model has none. Each catalog photo SHALL be captioned "Representative photo" with its source (and author and license when attribution is required), and `/credits` SHALL list every photo with source and license.
+
+#### Scenario: Catalog photography
+- **WHEN** the seed runs with `NEXAMART_MEDIA_BASE_URL=https://shop.example.com`
+- **THEN** every seeded product whose category has photos gets `https://shop.example.com/catalog/<leaf>/<key>-1000.webp` URLs (its model's photos, or one category photo), a rerun changes nothing, and the storefront serves those images from its own `/catalog/` path whatever origin the URL names
