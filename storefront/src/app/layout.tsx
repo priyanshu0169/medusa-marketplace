@@ -10,7 +10,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <div className="demo-banner">
-          Proof of concept · synthetic products · mock vendors · simulated payments (no money moves)
+          Portfolio demo · fictional brands and sellers · demo reviews · simulated payments (no money moves)
         </div>
         {children}
       </body>

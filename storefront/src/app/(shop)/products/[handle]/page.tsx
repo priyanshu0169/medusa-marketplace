@@ -13,6 +13,7 @@ import { Breadcrumbs, RatingStars, SectionHeader } from "@/components/ui/primiti
 import { getProductExtras, getReviews, getVendor, ProductExtras, ReviewSort, searchProducts } from "@/lib/catalog"
 import { getContext, getSdk, money } from "@/lib/medusa"
 import { optionGroups, type OfferInput, pickVariant, sellableVariants, variantAvailability, variantOptionMap } from "@/lib/product"
+import { photoCredit } from "@/lib/photo-credits"
 import { cardContext, recentlyViewed } from "@/lib/shop"
 
 const PRODUCT_FIELDS =
@@ -104,6 +105,14 @@ export default async function ProductPage({ params, searchParams }: Props) {
   }))
   const singleVariant = (product.variants ?? []).length <= 1
   const images = [...new Set([product.thumbnail, ...(product.images ?? []).map((i) => i.url)].filter((u): u is string => Boolean(u)))]
+  // Catalog photos are representative stock photography: caption each with its source and license.
+  const credits = images.map((src) => {
+    const c = photoCredit(src)
+    if (!c) return null
+    const by = c.author ? `${c.author}, ` : ""
+    const where = c.source === "pexels" ? "Pexels" : c.source === "unsplash" ? "Unsplash" : "Wikimedia Commons"
+    return { text: c.attribution_required ? `${by}${c.license} (${where})` : `${by}${where}`, href: c.page_url }
+  })
   const reviewHref = (s: ReviewSort, p: number) => {
     const q = new URLSearchParams()
     if (typeof sp.variant === "string") q.set("variant", sp.variant)
@@ -125,7 +134,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
       <article className="grid gap-8 lg:grid-cols-2 lg:gap-12" data-testid="product-detail">
         <div className="lg:sticky lg:top-32 lg:self-start">
-          <Gallery images={images} title={product.title} />
+          <Gallery images={images} title={product.title} credits={credits} />
         </div>
         <div className="space-y-6">
           <div className="space-y-2">

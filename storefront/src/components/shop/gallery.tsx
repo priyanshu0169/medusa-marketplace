@@ -3,11 +3,19 @@
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { KeyboardEvent, useState } from "react"
 import { cn } from "@/lib/cn"
+import { imageSources } from "@/lib/media"
 
-/** Product image gallery: main image, previous/next, thumbnails, arrow keys and swipe. */
-export function Gallery({ images, title }: { images: string[]; title: string }) {
+/** Caption for one image: where a representative stock photo comes from and under which license. */
+export type GalleryCredit = { text: string; href: string } | null
+
+/**
+ * Product image gallery: main image, previous/next, thumbnails, arrow keys and swipe. On devices with a mouse the
+ * main image zooms towards the cursor. `credits` (same order as `images`) captions catalog photos with their source.
+ */
+export function Gallery({ images, title, credits = [] }: { images: string[]; title: string; credits?: GalleryCredit[] }) {
   const [index, setIndex] = useState(0)
   const [touchX, setTouchX] = useState<number | null>(null)
+  const [origin, setOrigin] = useState("50% 50%")
   const count = images.length
   const go = (i: number) => setIndex((i + count) % count)
 
@@ -24,7 +32,9 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
     if (e.key === "ArrowLeft") go(index - 1)
   }
 
+  const credit = credits[index] ?? null
   return (
+    <div>
     <div className="flex flex-col-reverse gap-3 md:flex-row" data-testid="gallery">
       {count > 1 && (
         <div className="scrollbar-none flex gap-2 overflow-x-auto md:w-20 md:flex-col" role="tablist" aria-label="Product images">
@@ -40,7 +50,7 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
               data-testid="gallery-thumb"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" width={80} height={80} loading="lazy" decoding="async" className="size-full object-cover" />
+              <img {...imageSources(src, "small")} alt="" width={80} height={80} loading="lazy" decoding="async" className="size-full object-cover" />
             </button>
           ))}
         </div>
@@ -49,6 +59,10 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
         className="group relative aspect-square w-full min-w-0 overflow-hidden md:flex-1 md:self-start rounded-2xl border border-slate-200 bg-slate-100"
         tabIndex={count > 1 ? 0 : undefined}
         onKeyDown={onKey}
+        onMouseMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect()
+          setOrigin(`${(((e.clientX - box.left) / box.width) * 100).toFixed(1)}% ${(((e.clientY - box.top) / box.height) * 100).toFixed(1)}%`)
+        }}
         onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchX === null) return
@@ -62,13 +76,15 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           key={images[index]}
-          src={images[index]}
+          {...imageSources(images[index], "large")}
+          sizes="(min-width: 1024px) 42vw, (min-width: 768px) 60vw, 100vw"
           alt={`${title}, image ${index + 1} of ${count}`}
-          width={800}
-          height={800}
+          width={1000}
+          height={1000}
           fetchPriority={index === 0 ? "high" : "auto"}
           decoding="async"
-          className="absolute inset-0 size-full object-cover animate-fade-in"
+          style={{ transformOrigin: origin }}
+          className="absolute inset-0 size-full object-cover animate-fade-in transition-transform duration-200 ease-out [@media(hover:hover)]:group-hover:scale-[1.8] [@media(hover:hover)]:cursor-zoom-in"
           data-testid="gallery-main"
         />
         {count > 1 && (
@@ -83,6 +99,13 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
           </>
         )}
       </div>
+    </div>
+      {credit && (
+        <p className={cn("mt-2 text-[11px] text-slate-500", count > 1 && "md:pl-[5.75rem]")} data-testid="photo-credit">
+          Representative photo ·{" "}
+          <a href={credit.href} target="_blank" rel="noopener noreferrer" className="hover:text-slate-700 hover:underline">{credit.text}</a>
+        </p>
+      )}
     </div>
   )
 }

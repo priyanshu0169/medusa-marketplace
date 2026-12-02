@@ -259,6 +259,18 @@ export async function suggestions(container: MedusaContainer, q: string, channel
 }
 
 /** Homepage sections for a channel. Empty sections are returned empty and left out by the storefront. */
+/** Gives each category tile the first of its candidate images not already shown by an earlier tile (a parent and its
+ * subcategory often share a best seller). Falls back to the first candidate when all are taken. */
+export function distinctImages<T extends { images?: string[] | null }>(rows: T[]): Array<T & { image: string | null }> {
+  const used = new Set<string>()
+  return rows.map((r) => {
+    const candidates = r.images ?? []
+    const image = candidates.find((i) => !used.has(i)) ?? candidates[0] ?? null
+    if (image) used.add(image)
+    return { ...r, image }
+  })
+}
+
 export async function homeSections(container: MedusaContainer, channelId: string) {
   const knex = pg(container)
   const cards = (order: string, extra = "") =>
@@ -270,7 +282,7 @@ export async function homeSections(container: MedusaContainer, channelId: string
          from product_category c left join category_meta m on m.category_id = c.id and m.deleted_at is null
          where c.deleted_at is null and c.is_active and not c.is_internal)
        select cats.handle, cats.name, count(ps.product_id)::int as count,
-         (array_agg(ps.thumbnail order by ps.sales_count desc, ps.product_id) filter (where ps.thumbnail is not null))[1] as image
+         (array_agg(ps.thumbnail order by ps.sales_count desc, ps.product_id) filter (where ps.thumbnail is not null))[1:5] as images
        from cats join product_search ps on ps.category_ids @> array[cats.id]::text[] and ps.channel_ids @> array[?]::text[]
        where cats.featured or (not exists (select 1 from cats c2 where c2.featured) and cats.parent_category_id is null)
        group by cats.handle, cats.name, cats.rank order by cats.rank, cats.name limit 12`,
@@ -289,7 +301,7 @@ export async function homeSections(container: MedusaContainer, channelId: string
     ),
   ])
   return {
-    featured_categories: featured.rows.map((r: any) => ({ handle: r.handle, name: r.name, count: r.count, image: r.image ?? null })),
+    featured_categories: distinctImages(featured.rows).map((r: any) => ({ handle: r.handle, name: r.name, count: r.count, image: r.image })),
     best_sellers: bestSellers.rows.map(toCard),
     new_arrivals: newArrivals.rows.map(toCard),
     top_rated: topRated.rows.map(toCard),

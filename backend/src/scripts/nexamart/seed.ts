@@ -18,13 +18,14 @@ import { resolveMarketplace } from "../../workflows/marketplace/utils"
 import { ensureVerifiedBusinessGroup } from "../../workflows/marketplace/verified-business"
 import { ensureVendorStockLocation } from "../../workflows/marketplace/vendor-stock-location"
 import { demoPasswordPolicy } from "../demo-passwords"
-import { INACTIVE_BRANDS, SEED_BRANDS } from "./data/catalog"
+import { INACTIVE_BRANDS, leafCategories, SEED_BRANDS } from "./data/catalog"
 import { STATES } from "./data/geo"
 import { SEED_VENDORS } from "./data/vendors"
 import { categoriesInOrder, generateCustomers, generateProducts, GeneratedProduct, SeedSize } from "./generate"
 import { ensureIndiaMarket } from "./market"
 import { rebuildSearchIndex } from "../../modules/catalog-search/indexer"
 import { seedGallery, seedReviews } from "./engagement-seed"
+import { seedPhotos } from "./photos"
 
 /**
  * The NexaMart India dataset (Phase 1): market setup, channels, taxonomy, brands, vendors with logins and stock
@@ -405,6 +406,8 @@ export async function seedNexamart(
 
   // Phase 2: product galleries (detail and lifestyle views) and demo reviews.
   log("Gallery images and reviews…")
+  // Catalog photography first; generated gallery views only for products without photos.
+  await seedPhotos(container, size, count, new Map(leafCategories().map((l) => [l.handle, l.template!.models.length])))
   await seedGallery(container, size, count)
   await seedReviews(container, size, count)
 

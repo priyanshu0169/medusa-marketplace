@@ -18,12 +18,16 @@ Every shop page SHALL have a header with the logo, a search box with suggestions
 - **WHEN** a shopper types "kur" and chooses a suggested product
 - **THEN** its product page opens; pressing Enter instead opens `/search?q=kur`
 
+#### Scenario: Highlighted suggestions and recent searches
+- **WHEN** a shopper types "sare", searches, and later focuses the empty search box
+- **THEN** the suggestions show "sare" in bold within each match, and the empty box lists "sare" under Recent searches (newest first, at most 6, case-insensitive duplicates dropped, kept only in this browser's storage) with a control to clear them
+
 ### Requirement: Homepage
-`/` SHALL show a hero, featured categories, best sellers, new arrivals, top-rated products and featured vendors from `GET /store/marketplace/home`, plus the shopper's recently viewed products, all scoped to the channel. Sections with no data SHALL be omitted, not shown empty.
+`/` SHALL show a hero, featured categories, best sellers, new arrivals, top-rated products and featured vendors from `GET /store/marketplace/home`, featured brands (the brands with the most listed products, from the search API's brand facet), plus the shopper's recently viewed products, all scoped to the channel. Sections with no data SHALL be omitted, not shown empty. Marketing copy SHALL NOT state catalog sizes, ratings or service promises the data does not support.
 
 #### Scenario: Seeded homepage
 - **WHEN** an anonymous shopper opens `/` on the NexaMart seed
-- **THEN** featured categories, best sellers, new arrivals, top rated and featured vendors are shown, each card linking to a real page
+- **THEN** featured categories, best sellers, new arrivals, top rated, featured brands and featured vendors are shown, each card linking to a real page; a brand tile opens `/search?brand=<slug>` and shows that brand's product count
 
 #### Scenario: Legacy supplier link
 - **WHEN** a shopper opens `/?vendor=<code>`

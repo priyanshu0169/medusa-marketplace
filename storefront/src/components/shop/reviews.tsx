@@ -1,4 +1,4 @@
-import { BadgeCheck, MessageSquareText } from "lucide-react"
+import { BadgeCheck, Info, MessageSquareText } from "lucide-react"
 import Link from "next/link"
 import { Pagination, RatingStars } from "@/components/ui/primitives"
 import { ReviewPage, ReviewSort } from "@/lib/catalog"
@@ -44,6 +44,14 @@ export function Reviews({ handle, data, sort, signedIn, href }: { handle: string
                     )
                   })}
                 </ul>
+                {(summary.demo_count ?? 0) > 0 && (
+                  <p className="mt-4 flex items-start gap-1.5 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500" data-testid="demo-review-note">
+                    <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    {summary.demo_count === summary.count
+                      ? "These ratings come from demo reviews seeded for this portfolio project, not from real shoppers."
+                      : `${summary.demo_count} of these reviews are demo data seeded for this portfolio project.`}
+                  </p>
+                )}
               </>
             ) : (
               <p className="text-sm text-slate-600">No reviews yet. Be the first to share what you think.</p>
@@ -73,7 +81,12 @@ export function Reviews({ handle, data, sort, signedIn, href }: { handle: string
                     <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                       <span className="font-medium text-slate-700">{r.author_name}</span>
                       <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</time>
-                      {r.verified_purchase && (
+                      {r.demo && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-500" title="Sample review seeded for this portfolio demo, not written by a real shopper" data-testid="demo-review-tag">
+                          Demo review
+                        </span>
+                      )}
+                      {r.verified_purchase && !r.demo && (
                         <span className="inline-flex items-center gap-1 text-emerald-700"><BadgeCheck className="size-3.5" aria-hidden /> Verified purchase</span>
                       )}
                     </p>

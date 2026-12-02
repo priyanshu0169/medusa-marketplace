@@ -116,6 +116,18 @@ for (const size of SIZES) {
       }
       await expect(page.getByTestId("seller-card")).toHaveAttribute("href", /\/vendors\//)
       await expect(page.getByTestId("reviews")).toBeVisible()
+
+      // Catalog photography: a licensed photo served by the storefront itself, credited under the gallery.
+      await expect(page.getByTestId("gallery-main")).toHaveAttribute("src", /^\/catalog\/[a-z0-9-]+\/[a-z0-9-]+-1000\.webp$/)
+      expect(await page.getByTestId("gallery-main").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0)
+      await expect(page.getByTestId("photo-credit")).toContainText("Representative photo")
+
+      // Seeded reviews are labelled as demo data and never shown as verified purchases.
+      const demoReviews = page.getByTestId("review").filter({ has: page.getByTestId("demo-review-tag") })
+      if (await demoReviews.count()) {
+        await expect(page.getByTestId("demo-review-note")).toBeVisible()
+        for (const review of await demoReviews.all()) await expect(review).not.toContainText("Verified purchase")
+      }
       await noHorizontalScroll(page)
       await shot(page, `${size.name}-product`)
 
@@ -125,9 +137,40 @@ for (const size of SIZES) {
       const vendor = (await page.locator("h1").first().textContent())!.trim()
       for (const card of await page.getByTestId("product-card").all()) await expect(card).toContainText(`Sold by ${vendor}`)
       await noHorizontalScroll(page)
+      await shot(page, `${size.name}-vendor`)
     })
   })
 }
+
+test("every product image is a catalog photo, and /credits lists its source and license", async ({ page, request }) => {
+  // Cards use the catalog files from the storefront origin (480 and 1000 px in srcset); none fail to load.
+  await page.goto("/search?sort=popular")
+  const imgs = await page.locator("[data-testid=product-card] img").evaluateAll((els) =>
+    els.map((i) => ({ src: i.getAttribute("src"), srcset: i.getAttribute("srcset") })),
+  )
+  expect(imgs.length).toBeGreaterThan(0)
+  const srcs: string[] = []
+  for (const { src, srcset } of imgs) {
+    expect(src).toMatch(/^\/catalog\/[a-z0-9-]+\/[a-z0-9-]+-1000\.webp$/)
+    expect(srcset).toContain(`${src!.replace(/-1000\.webp$/, "-480.webp")} 480w`)
+    srcs.push(src!, src!.replace(/-1000\.webp$/, "-480.webp"))
+  }
+  for (const src of new Set(srcs)) {
+    const res = await request.get(src!)
+    expect(res.status(), src!).toBe(200)
+    expect(res.headers()["content-type"]).toBe("image/webp")
+  }
+
+  // The credits page: every photo with a source link and a license link.
+  await page.goto("/credits")
+  const items = page.getByTestId("photo-credit-item")
+  expect(await items.count()).toBeGreaterThan(200)
+  for (const item of (await items.all()).slice(0, 25)) {
+    await expect(item.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/(www\.pexels\.com|commons\.wikimedia\.org)\//)
+  }
+  await noHorizontalScroll(page)
+  await shot(page, "credits")
+})
 
 test.describe("shopper journey (desktop)", () => {
   test("register, review, wishlist, cart by seller, addresses, cash on delivery, tracking", async ({ page }) => {
@@ -157,6 +200,7 @@ test.describe("shopper journey (desktop)", () => {
     // Review a product: it appears with the shopper's name; a second review isn't offered.
     await page.goto("/search?sort=popular")
     await page.locator("[data-testid=product-card] h3 a").first().click()
+    await expect(page).toHaveURL(/\/products\//)
     const reviewed = page.url()
     await page.getByTestId("rating-star").nth(3).click()
     await page.locator("input[name=title]").fill("Does the job")
@@ -169,13 +213,19 @@ test.describe("shopper journey (desktop)", () => {
 
     // Cart from two sellers: single-variant cards add directly.
     await page.goto("/search?in_stock=true&sort=price_asc")
-    const cards = page.getByTestId("product-card").filter({ has: page.getByRole("button", { name: "Add to cart" }) })
+    await expect(page.getByTestId("product-card").first()).toBeVisible() // the grid streams in after a loading skeleton
+    const cards =page.getByTestId("product-card").filter({ has: page.getByRole("button", { name: "Add to cart" }) })
     const sellers = new Set<string>()
     for (let i = 0; i < (await cards.count()) && sellers.size < 2; i++) {
       const seller = (await cards.nth(i).locator("text=Sold by").textContent())!.replace("Sold by", "").trim()
       if (sellers.has(seller)) continue
+      const added = (await cards.nth(i).locator("h3").textContent())!.trim()
       await cards.nth(i).getByRole("button", { name: "Add to cart" }).click()
-      await expect(page.getByTestId("toast").filter({ hasText: "Added to cart" }).last()).toBeVisible()
+      // Wait for this product's own toast: the badge moves optimistically, and leaving early cancels the request.
+      const ok = page.getByTestId("toast").filter({ hasText: "Added to cart" }).filter({ hasText: added })
+      const failed = page.getByTestId("toast").filter({ hasText: "Couldn't add to cart" })
+      await expect(ok.or(failed).first()).toBeVisible()
+      expect(await failed.count(), (await failed.allTextContents()).join(" | ")).toBe(0)
       sellers.add(seller)
     }
     expect(sellers.size).toBe(2)

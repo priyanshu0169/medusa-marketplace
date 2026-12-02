@@ -1,10 +1,11 @@
 import { ArrowRight, BadgeCheck, Banknote, Building2, FileText, ShieldCheck, Store, Truck } from "lucide-react"
+import { imageSources } from "@/lib/media"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { ProductRail } from "@/components/shop/product-card"
 import { ButtonLink } from "@/components/ui/button"
 import { RatingSummary, SectionHeader } from "@/components/ui/primitives"
-import { getHome, HomeSections } from "@/lib/catalog"
+import { FacetValue, getHome, HomeSections, searchProducts } from "@/lib/catalog"
 import { getContext } from "@/lib/medusa"
 import { cardContext, recentlyViewed } from "@/lib/shop"
 
@@ -12,7 +13,7 @@ const HERO = {
   consumer: {
     eyebrow: "Shop India's independent sellers",
     title: "Everyday essentials, style and tech, delivered to your door",
-    body: "Thousands of products from verified sellers across India. One cart, free delivery and cash on delivery.",
+    body: "Products from independent sellers across India, approved before they go live. One cart, free delivery and cash on delivery.",
   },
   business: {
     eyebrow: "NexaMart Business",
@@ -27,7 +28,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   if (typeof vendor === "string" && /^[a-z0-9][a-z0-9-]{0,119}$/.test(vendor)) redirect(`/vendors/${vendor}`)
 
   const { channel, customer } = await getContext()
-  const [home, ctx, recent] = await Promise.all([getHome(), cardContext("/"), recentlyViewed()])
+  const [home, ctx, recent, brands] = await Promise.all([getHome(), cardContext("/"), recentlyViewed(), featuredBrands()])
   const hero = channel.code === "business" ? HERO.business : HERO.consumer
 
   return (
@@ -93,6 +94,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
+      <FeaturedBrands brands={brands} />
+
       <FeaturedVendors vendors={home.featured_vendors} />
 
       {recent.length > 0 && (
@@ -117,15 +120,16 @@ function FeaturedCategories({ categories }: { categories: HomeSections["featured
   if (!categories.length) return null
   return (
     <section>
-      <SectionHeader title="Shop by category" />
-      <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-6">
+      <SectionHeader title="Shop by category" action={<SeeAll href="/search" />} />
+      {/* A swipeable row on phones; on wider screens the tiles share the row instead of leaving one orphaned below. */}
+      <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] sm:gap-4 sm:overflow-visible sm:px-0 [&>li]:w-32 [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-auto">
         {categories.map((c) => (
           <li key={c.handle}>
             <Link href={`/c/${c.handle}`} className="group flex h-full flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-card transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift" data-testid="featured-category">
               <div className="aspect-square w-full overflow-hidden rounded-xl bg-brand-50">
                 {c.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.image} alt="" width={160} height={160} loading="lazy" decoding="async" className="size-full object-cover transition duration-300 group-hover:scale-105" />
+                  <img {...imageSources(c.image, "small")} alt="" width={160} height={160} loading="lazy" decoding="async" className="size-full object-cover transition duration-300 group-hover:scale-105" />
                 ) : null}
               </div>
               <span className="line-clamp-2 text-sm font-medium text-slate-800 group-hover:text-brand">{c.name}</span>
@@ -143,20 +147,53 @@ function FeaturedVendors({ vendors }: { vendors: HomeSections["featured_vendors"
   return (
     <section>
       <SectionHeader title="Featured sellers" subtitle="Independent businesses selling on NexaMart" />
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {vendors.map((v) => (
           <li key={v.code}>
-            <Link href={`/vendors/${v.code}`} className="flex h-full items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card transition hover:border-brand-200 hover:shadow-lift" data-testid="featured-vendor">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-lg font-bold text-brand-800" aria-hidden>
+            <Link href={`/vendors/${v.code}`} className="flex h-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-card transition hover:border-brand-200 hover:shadow-lift sm:flex-row sm:items-center sm:gap-4 sm:p-4" data-testid="featured-vendor">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-lg font-bold text-brand-800 sm:size-12" aria-hidden>
                 {v.name.slice(0, 1)}
               </span>
               <span className="min-w-0">
-                <span className="flex items-center gap-1 truncate font-semibold text-slate-900">
-                  {v.name} <BadgeCheck className="size-4 shrink-0 text-brand" aria-label="Verified seller" />
+                <span className="flex items-center gap-1 font-semibold leading-snug text-slate-900">
+                  <span className="truncate">{v.name}</span> <BadgeCheck className="size-4 shrink-0 text-brand" aria-label="Verified seller" />
                 </span>
                 <span className="block text-xs text-slate-500">{v.product_count} products</span>
                 {v.rating !== null && <RatingSummary rating={v.rating} count={v.review_count} className="mt-1" />}
               </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Brands with the most listed products in this channel, from the search facets (real counts, nothing curated by hand). */
+async function featuredBrands(): Promise<FacetValue[]> {
+  try {
+    const { facets } = await searchProducts(new URLSearchParams({ limit: "1" }))
+    return [...facets.brands].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, 12)
+  } catch {
+    return [] // the section is optional; the rest of the page still renders
+  }
+}
+
+function FeaturedBrands({ brands }: { brands: FacetValue[] }) {
+  if (brands.length < 4) return null
+  return (
+    <section>
+      <SectionHeader title="Featured brands" subtitle="Brands with the widest range on NexaMart" />
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        {brands.map((b) => (
+          <li key={b.value}>
+            <Link
+              href={`/search?brand=${encodeURIComponent(b.value)}`}
+              className="flex h-full flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-brand-200 hover:bg-brand-50/40"
+              data-testid="featured-brand"
+            >
+              <span className="truncate font-semibold tracking-tight text-slate-900">{b.label}</span>
+              <span className="text-xs text-slate-500">{b.count} {b.count === 1 ? "product" : "products"}</span>
             </Link>
           </li>
         ))}
